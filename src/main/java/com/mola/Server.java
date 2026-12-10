@@ -12,10 +12,13 @@ public class Server {
                 Socket clientSocket = server.accept();
                 ClientHandler ch = new ClientHandler(clientSocket);
                 
+                //runnare un thread alla volta; 
+                ch.run(); 
+                
             }
 
         }catch (IOException e) {
-            System.out.println(e.getMessage());
+            System.out.println("Errore server: " + e.getMessage());
         }
     }
 }

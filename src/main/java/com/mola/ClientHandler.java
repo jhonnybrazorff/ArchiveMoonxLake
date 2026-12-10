@@ -18,7 +18,7 @@ public class ClientHandler implements Runnable {
     public ClientHandler(Socket socket) {
         this.socket = socket;
     }
-
+    
     @Override
     public void run() {
 
@@ -31,10 +31,15 @@ public class ClientHandler implements Runnable {
             // presa la richiesta dal client;
             String req = in.readLine();
 
-            // se il client non chiude subito (Ctrl+C),
-            if (req != null) {
-                gestisciRichiesta(req, out);
+            // se il client chiude subito senza inviare nulla, lo trattiamo come richiesta vuota
+            if (req == null) {
+                req = "";
             }
+
+            // stampa sulla console del server la riga ricevuta (Step 1)
+            System.out.println("Richiesta ricevuta: [" + req + "]");
+
+            gestisciRichiesta(req, out);
 
         } catch (IOException e) {
             e.printStackTrace();
