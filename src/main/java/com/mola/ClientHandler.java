@@ -14,7 +14,7 @@ import java.util.List;
 public class ClientHandler implements Runnable {
 
     private final Socket socket;
-    // elenco ordinato di estensioni ammesse (scritto una sola volta)
+    // elenco ordinato di estensioni ammesse; 
     private static final String[] ESTENSIONI = {"txt", "md", "csv"};
 
     public ClientHandler(Socket socket) {
@@ -24,8 +24,6 @@ public class ClientHandler implements Runnable {
     @Override
     public void run() {
 
-        // aggiunto "Socket s = this.socket;" così chiude il socket in automatico alla
-        // fine e nc termina!
         try (Socket s = this.socket;
             BufferedReader in = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8));
             PrintWriter out = new PrintWriter(new OutputStreamWriter(s.getOutputStream(), StandardCharsets.UTF_8),true);) {
