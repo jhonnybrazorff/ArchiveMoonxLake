@@ -14,6 +14,8 @@ import java.util.List;
 public class ClientHandler implements Runnable {
 
     private final Socket socket;
+    // elenco ordinato di estensioni ammesse (scritto una sola volta)
+    private static final String[] ESTENSIONI = {"txt", "md", "csv"};
 
     public ClientHandler(Socket socket) {
         this.socket = socket;
@@ -48,7 +50,7 @@ public class ClientHandler implements Runnable {
     }
 
     private void gestisciRichiesta(String req, PrintWriter out) {
-        // indica la directory documenti => al suo interno ci sono i file .txt
+        // indica la directory documenti => al suo interno ci sono i file
         File cartella = new File("documenti");
 
         // 1. controllo richiesta vuota
@@ -74,26 +76,36 @@ public class ClientHandler implements Runnable {
             return;
         }
 
-        // preso parte che indica il nome file; 
+        // preso parte che indica il nome file (senza estensione); 
         String nomeFile = parti[1];
 
-        // 3. controllo file in directory documenti; 
+        // 3. controllo nome valido (niente punti, spazi, / o \)
         if (!nomeValido(nomeFile)) {
             out.println("ERR SYNTAX");
             out.println();
             return;
         }
 
-        File file = new File(cartella, nomeFile);
-        System.out.println(file.getAbsolutePath()); // per vedere che cosa rende momentaneamente
-        boolean presente = file.isFile();
+        // prova nell'ordine le estensioni dell'array e si ferma al primo file esistente
+        File file = null;
+        String estensioneTrovata = null;
+        for (String est : ESTENSIONI) {
+            File tentativo = new File(cartella, nomeFile + "." + est);
+            if (tentativo.isFile()) {
+                file = tentativo;
+                estensioneTrovata = est; 
+                break;
+            }
+        }
 
-        if (presente) {
+        if (file != null) {
+            System.out.println(file.getAbsolutePath()); // per vedere che cosa rende momentaneamente
             try {
                 // prendiamo tutte le righe di un file;
                 List<String> righe = Files.readAllLines(file.toPath(), StandardCharsets.UTF_8);
 
                 out.println("OK FILE");
+                out.println("TYPE " + estensioneTrovata);
                 out.println(); // riga vuota che separa lo stato dal contenuto
 
                 // stampiamo tutte le righe di un file;
@@ -108,18 +120,15 @@ public class ClientHandler implements Runnable {
                 out.println();
             }
         } else {
-            // File assente o percorso che non indica un file
+            // File assente con nessuna delle estensioni ammesse
             out.println("ERR NOTFOUND");
             out.println();
         }
     }
 
-    // metodo per controllare nome valido dei file in directory => documenti
+    // metodo per controllare nome valido dei file in directory => documenti (niente punti, / o \)
     private boolean nomeValido(String nome) {
-        if (!nome.endsWith(".txt") || nome.equals(".txt")) {
-            return false;
-        }
-        if (nome.contains("/") || nome.contains("\\") || nome.contains("..")) {
+        if (nome.isEmpty() || nome.contains(".") || nome.contains("/") || nome.contains("\\")) {
             return false;
         }
         return true;
