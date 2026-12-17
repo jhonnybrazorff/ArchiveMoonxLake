@@ -9,13 +9,11 @@ import java.io.PrintWriter;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.util.List;
 
 public class ClientHandler implements Runnable {
 
     private final Socket socket;
 
-    // Tabella ordinata che associa estensione e relativo Content-Type (Tappa 3)
     private static final String[][] TIPI = {
         {"txt", "text/plain; charset=utf-8"},
         {"md",  "text/markdown; charset=utf-8"},
@@ -36,14 +34,12 @@ public class ClientHandler implements Runnable {
             System.out.println("Richiesta ricevuta: [" + (rigaRichiesta != null ? rigaRichiesta : "") + "]");
 
             try {
-                // Parsing e validazione delegati alla classe Request
                 Request request = Request.parse(rigaRichiesta);
                 eseguiLeggi(request, out);
 
             } catch (RequestException e) {
-                // Qualsiasi errore di sintassi o comando sconosciuto finisce qui
                 out.println(e.getCodiceErrore());
-                out.println(); // riga vuota obbligatoria anche in caso di errore
+                out.println();
             }
 
         } catch (IOException e) {
@@ -55,7 +51,6 @@ public class ClientHandler implements Runnable {
         File cartella = new File("documenti");
         String nomeFile = request.getNomeFile();
 
-        // Prova nell'ordine le estensioni della tabella TIPI
         File file = null;
         String contentTypeTrovato = null;
 
@@ -79,19 +74,22 @@ public class ClientHandler implements Runnable {
 
         System.out.println(file.getAbsolutePath());
         try {
-            List<String> righe = Files.readAllLines(file.toPath(), StandardCharsets.UTF_8);
+            // Tappa 4: legge l'intero file in byte prima di inviare la risposta
+            byte[] dati = Files.readAllBytes(file.toPath());
+            String contenuto = new String(dati, StandardCharsets.UTF_8);
 
             out.println("OK FILE");
             out.println("Content-Type: " + contentTypeTrovato);
-            out.println(); // riga vuota che separa le intestazioni dal contenuto
-
-            for (String riga : righe) {
-                out.println(riga);
-            }
+            out.println("Content-Length: " + dati.length);
+            out.println(); // riga vuota che separa le intestazioni dal corpo
+            out.print(contenuto);
+            out.flush(); // fondamentale perché print() non attiva l'auto-flush
 
         } catch (IOException e) {
+            // Se la lettura fallisce qui, non abbiamo ancora inviato OK FILE
             out.println("ERR READ");
             out.println();
         }
     }
 }
+    
