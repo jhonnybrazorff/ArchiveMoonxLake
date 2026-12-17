@@ -14,122 +14,84 @@ import java.util.List;
 public class ClientHandler implements Runnable {
 
     private final Socket socket;
-    // elenco ordinato di estensioni ammesse; 
-    private static final String[] ESTENSIONI = {"txt", "md", "csv"};
+
+    // Tabella ordinata che associa estensione e relativo Content-Type (Tappa 3)
+    private static final String[][] TIPI = {
+        {"txt", "text/plain; charset=utf-8"},
+        {"md",  "text/markdown; charset=utf-8"},
+        {"csv", "text/csv; charset=utf-8"},
+    };
 
     public ClientHandler(Socket socket) {
         this.socket = socket;
     }
-    
+
     @Override
     public void run() {
-
         try (Socket s = this.socket;
-            BufferedReader in = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8));
-            PrintWriter out = new PrintWriter(new OutputStreamWriter(s.getOutputStream(), StandardCharsets.UTF_8),true);) {
+             BufferedReader in = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8));
+             PrintWriter out = new PrintWriter(new OutputStreamWriter(s.getOutputStream(), StandardCharsets.UTF_8), true)) {
 
-            // presa la richiesta dal client;
-            String req = in.readLine();
+            String rigaRichiesta = in.readLine();
+            System.out.println("Richiesta ricevuta: [" + (rigaRichiesta != null ? rigaRichiesta : "") + "]");
 
-            // se il client chiude subito senza inviare nulla, lo trattiamo come richiesta vuota
-            if (req == null) {
-                req = "";
+            try {
+                // Parsing e validazione delegati alla classe Request
+                Request request = Request.parse(rigaRichiesta);
+                eseguiLeggi(request, out);
+
+            } catch (RequestException e) {
+                // Qualsiasi errore di sintassi o comando sconosciuto finisce qui
+                out.println(e.getCodiceErrore());
+                out.println(); // riga vuota obbligatoria anche in caso di errore
             }
-
-            // stampa sulla console del server la riga ricevuta (Step 1)
-            System.out.println("Richiesta ricevuta: [" + req + "]");
-
-            gestisciRichiesta(req, out);
 
         } catch (IOException e) {
             e.printStackTrace();
         }
-
     }
 
-    private void gestisciRichiesta(String req, PrintWriter out) {
-        // indica la directory documenti => al suo interno ci sono i file
+    private void eseguiLeggi(Request request, PrintWriter out) {
         File cartella = new File("documenti");
+        String nomeFile = request.getNomeFile();
 
-        // 1. controllo richiesta vuota
-        if (req.trim().isEmpty()) {
-            out.println("ERR SYNTAX");
-            out.println(); // riga vuota obbligatoria anche in caso di errore
-            return;
-        }
-
-        String[] parti = req.trim().split("\\s+");
-
-        // 2.controllo comando riconosciuto (deve essere LEGGI maiuscolo)
-        if (!parti[0].equals("LEGGI")) {
-            out.println("ERR UNKNOWNCMD");
-            out.println();
-            return;
-        }
-
-        // controllo per vedere se vengono presi parti sbagliate (numero argomenti != 2); 
-        if (parti.length != 2) {
-            out.println("ERR SYNTAX");
-            out.println();
-            return;
-        }
-
-        // preso parte che indica il nome file (senza estensione); 
-        String nomeFile = parti[1];
-
-        // 3. controllo nome valido (niente punti, spazi, / o \)
-        if (!nomeValido(nomeFile)) {
-            out.println("ERR SYNTAX");
-            out.println();
-            return;
-        }
-
-        // prova nell'ordine le estensioni dell'array e si ferma al primo file esistente
+        // Prova nell'ordine le estensioni della tabella TIPI
         File file = null;
-        String estensioneTrovata = null;
-        for (String est : ESTENSIONI) {
-            File tentativo = new File(cartella, nomeFile + "." + est);
+        String contentTypeTrovato = null;
+
+        for (String[] rigaTipo : TIPI) {
+            String estensione = rigaTipo[0];
+            String contentType = rigaTipo[1];
+
+            File tentativo = new File(cartella, nomeFile + "." + estensione);
             if (tentativo.isFile()) {
                 file = tentativo;
-                estensioneTrovata = est; 
+                contentTypeTrovato = contentType;
                 break;
             }
         }
 
-        if (file != null) {
-            System.out.println(file.getAbsolutePath()); // per vedere che cosa rende momentaneamente
-            try {
-                // prendiamo tutte le righe di un file;
-                List<String> righe = Files.readAllLines(file.toPath(), StandardCharsets.UTF_8);
-
-                out.println("OK FILE");
-                out.println("TYPE " + estensioneTrovata);
-                out.println(); // riga vuota che separa lo stato dal contenuto
-
-                // stampiamo tutte le righe di un file;
-                for (String riga : righe) {
-                    out.println(riga);
-                }
-
-                // Nessun "FINE": la chiusura del socket segna la fine della risposta
-            } catch (IOException e) {
-                // File presente, ma impossibile da aprire in lettura
-                out.println("ERR READ");
-                out.println();
-            }
-        } else {
-            // File assente con nessuna delle estensioni ammesse
+        if (file == null) {
             out.println("ERR NOTFOUND");
+            out.println();
+            return;
+        }
+
+        System.out.println(file.getAbsolutePath());
+        try {
+            List<String> righe = Files.readAllLines(file.toPath(), StandardCharsets.UTF_8);
+
+            out.println("OK FILE");
+            out.println("Content-Type: " + contentTypeTrovato);
+            out.println(); // riga vuota che separa le intestazioni dal contenuto
+
+            for (String riga : righe) {
+                out.println(riga);
+            }
+
+        } catch (IOException e) {
+            out.println("ERR READ");
             out.println();
         }
     }
-
-    // metodo per controllare nome valido dei file in directory => documenti (niente punti, / o \)
-    private boolean nomeValido(String nome) {
-        if (nome.isEmpty() || nome.contains(".") || nome.contains("/") || nome.contains("\\")) {
-            return false;
-        }
-        return true;
-    }
-
 }
