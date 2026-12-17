@@ -2,14 +2,26 @@ package com.mola;
 
 public class RequestException extends Exception {
 
-    private final String codiceErrore;
+    private final int codice;
+    private final String frase;
+    private final String messaggioUtente;
 
-    public RequestException(String codiceErrore) {
-        super(codiceErrore);
-        this.codiceErrore = codiceErrore;
+    public RequestException(int codice, String frase, String messaggioUtente) {
+        super(codice + " " + frase + ": " + messaggioUtente);
+        this.codice = codice;
+        this.frase = frase;
+        this.messaggioUtente = messaggioUtente;
     }
 
-    public String getCodiceErrore() {
-        return codiceErrore;
+    public int getCodice() {
+        return codice;
+    }
+
+    public String getFrase() {
+        return frase;
+    }
+
+    public String getMessaggioUtente() {
+        return messaggioUtente;
     }
 }

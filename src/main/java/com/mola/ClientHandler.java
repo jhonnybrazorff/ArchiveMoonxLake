@@ -38,8 +38,8 @@ public class ClientHandler implements Runnable {
                 eseguiLeggi(request, out);
 
             } catch (RequestException e) {
-                out.println(e.getCodiceErrore());
-                out.println();
+                // Risposta standardizzata anche per gli errori di richiesta
+                inviaRisposta(out, e.getCodice(), e.getFrase(), "text/plain; charset=utf-8", e.getMessaggioUtente());
             }
 
         } catch (IOException e) {
@@ -67,29 +67,33 @@ public class ClientHandler implements Runnable {
         }
 
         if (file == null) {
-            out.println("ERR NOTFOUND");
-            out.println();
+            inviaRisposta(out, 404, "Not Found", "text/plain; charset=utf-8",
+                    "Il file \"" + nomeFile + "\" non esiste.");
             return;
         }
 
         System.out.println(file.getAbsolutePath());
         try {
-            // Tappa 4: legge l'intero file in byte prima di inviare la risposta
             byte[] dati = Files.readAllBytes(file.toPath());
             String contenuto = new String(dati, StandardCharsets.UTF_8);
 
-            out.println("OK FILE");
-            out.println("Content-Type: " + contentTypeTrovato);
-            out.println("Content-Length: " + dati.length);
-            out.println(); // riga vuota che separa le intestazioni dal corpo
-            out.print(contenuto);
-            out.flush(); // fondamentale perché print() non attiva l'auto-flush
+            inviaRisposta(out, 200, "OK", contentTypeTrovato, contenuto);
 
         } catch (IOException e) {
-            // Se la lettura fallisce qui, non abbiamo ancora inviato OK FILE
-            out.println("ERR READ");
-            out.println();
+            inviaRisposta(out, 500, "Internal Server Error", "text/plain; charset=utf-8",
+                    "Errore interno durante la lettura del file \"" + nomeFile + "\".");
         }
     }
+
+    // Metodo unico per inviare risposte complete (sia 200 OK sia errori 4xx/5xx)
+    private void inviaRisposta(PrintWriter out, int codice, String frase, String tipoMime, String contenuto) {
+        byte[] dati = contenuto.getBytes(StandardCharsets.UTF_8);
+
+        out.println(codice + " " + frase);
+        out.println("Content-Type: " + tipoMime);
+        out.println("Content-Length: " + dati.length);
+        out.println(); // riga vuota che separa le intestazioni dal contenuto
+        out.print(contenuto);
+        out.flush();
+    }
 }
-    
