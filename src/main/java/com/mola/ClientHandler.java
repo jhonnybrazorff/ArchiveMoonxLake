@@ -89,11 +89,12 @@ public class ClientHandler implements Runnable {
     private void inviaRisposta(PrintWriter out, int codice, String frase, String tipoMime, String contenuto) {
         byte[] dati = contenuto.getBytes(StandardCharsets.UTF_8);
 
-        out.println(codice + " " + frase);
+        out.println("ARCH/1.0 " + codice + " " + frase);
         out.println("Content-Type: " + tipoMime);
         out.println("Content-Length: " + dati.length);
         out.println(); // riga vuota che separa le intestazioni dal contenuto
         out.print(contenuto);
         out.flush();
     }
+
 }
